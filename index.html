@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bloodstone Clicker: Mystic Calculations</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Creepster&display=swap" rel="stylesheet">
+    <style>
+        /* =========================
+           THEME CONFIGURATION
+        ========================= */
+        :root {
+            --primary-bg: linear-gradient(135deg, #1a0033, #2d004d, #4a0e4e);
+            --secondary-bg: linear-gradient(145deg, rgba(26, 0, 51, 0.9), rgba(45, 0, 77, 0.9));
+            --accent-color: #ff6b35;
+            --text-primary: #e0c3fc;
+            --text-secondary: #c792ea;
+            --text-accent: #ff6b35;
+            --border-color: rgba(224, 195, 252, 0.3);
+            --glow-color: #ff6b35;
+            --success-color: #00ff88;
+            --error-color: #ff4757;
+        }
+        
+        /* =========================
+           BASE STYLES
+        ========================= */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Cinzel', serif;
+            background: var(--primary-bg);
+            overflow: hidden;
+            height: 100vh;
+            color: var(--text-primary);
+            user-select: none;
+        }
+        
+        /* =========================
+           GAME LAYOUT
+        ========================= */
+        #gameContainer {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+        
+        /* WebGL Stone Area */
+        #stoneCanvas {
+            width: 100%;
+            height: 60%;
+            display: block;
+            background: linear-gradient(180deg, #0f0f23 0%, #1a0033 50%, #2d004d 100%);
+            position: relative;
+        }
+        
+        /* Game UI Overlay - Hidden by default */
+        #gameUI {
+            position: absolute;
+            top: 70px;
+            left: 20px;
+            background: var(--secondary-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 20px rgba(255, 107, 53, 0.3);
+            z-index: 100;
+            min-width: 250px;
+            display: none;
+            transition: all 0.3s ease;
+        }
+        
+        #gameUI.visible {
+            display: block;
+            animation: slideInLeft 0.3s ease;
+        }
+        
+        /* Hamburger Menu Toggle */
+        #menuToggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: var(--secondary-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            padding: 12px;
+            cursor: pointer;
+            z-index: 150;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 15px rgba(255, 107, 53, 0.3);
+        }
+        
+        #menuToggle:hover {
+            border-color: var(--text-accent);
+            box-shadow: 0 0 20px rgba(255, 107, 53, 0.5);
+            transform: scale(1.05);
+        }
+        
+        .hamburger {
+            width: 25px;
+            height: 20px;
+            position: relative;
+            cursor: pointer;
+        }
+        
+        .hamburger span {
+            display: block;
+            height: 3px;
+            width: 100%;
+            background: var(--text-accent);
+            border-radius: 2px;
+            position: absolute;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 5px rgba(255, 107, 53, 0.5);
+        }
+        
+        .hamburger span:nth-child(1) { top: 0; }
+        .hamburger span:nth-child(2) { top: 8px; }
+        .hamburger span:nth-child(3) { top: 16px; }
+        
+        .hamburger.active span:nth-child(1) {
+            top: 8px;
+            transform: rotate(45deg);
+        }
+        
+        .hamburger.active span:nth-child(2) {
+            opacity: 0;
+        }
+        
+        .hamburger.active span:nth-child(3) {
+            top: 8px;
+            transform: rotate(-45deg);
+        }
+        
+        .ui-stat {
+            margin-bottom: 10px;
+            font-size: 1.1em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .ui-label {
+            color: var(--text-secondary);
+        }
+        
+        .ui-value {
+            color: var(--text-accent);
+            font-weight: 600;
+            text-shadow: 0 0 5px var(--glow-color);
+        }
+        
+        /* Expression Display - Above numpad */
+        #expression-display {
+            position: absolute;
+            bottom: 45%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--secondary-bg);
+            border: 3px solid var(--text-accent);
+            border-radius: 20px;
+            padding: 20px 35px;
+            font-size: clamp(1.8rem, 5vw, 2.8rem);
+            text-align: center;
+            box-shadow: 0 0 25px rgba(255, 107, 53, 0.6);
+            backdrop-filter: blur(15px);
+            z-index: 50;
+            min-width: 280px;
+            text-shadow: 0 0 8px var(--glow-color);
+        }
+        
+        /* Input Area */
+        #inputArea {
+            height: 40%;
+            background: var(--secondary-bg);
+            border-top: 3px solid var(--border-color);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            padding: 20px;
+        }
+        
+        .input-btn {
+            background: linear-gradient(145deg, rgba(26, 0, 51, 0.8), rgba(45, 0, 77, 0.8));
+            border: 3px solid var(--border-color);
+            border-radius: 15px;
+            color: var(--text-primary);
+            font-size: clamp(2rem, 8vw, 4rem);
+            font-family: 'Cinzel', serif;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-shadow: 0 0 8px var(--glow-color);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5), 
+                        inset 0 0 20px rgba(255, 107, 53, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .input-btn:hover {
+            background: linear-gradient(145deg, rgba(255, 107, 53, 0.2), rgba(255, 107, 53, 0.1));
+            border-color: var(--text-accent);
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 8px 25px rgba(255, 107, 53, 0.4),
+                        inset 0 0 30px rgba(255, 107, 53, 0.2);
+        }
+        
+        .input-btn:active {
+            transform: translateY(-1px) scale(0.98);
+        }
+        
+        .input-btn.correct {
+            background: linear-gradient(145deg, var(--success-color), #00cc66);
+            animation: correctPulse 0.6s ease;
+        }
+        
+        .input-btn.incorrect {
+            background: linear-gradient(145deg, var(--error-color), #cc3333);
+            animation: incorrectShake 0.5s ease;
+        }
+        
+        /* Menu Screens */
+        .menu-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 60%;
+            background: var(--secondary-bg);
+            backdrop-filter: blur(20px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            z-index: 200;
+            padding: 40px;
+        }
+        
+        #gameOverScreen {
+            display: none;
+        }
+        
+        .menu-title {
+            font-family: 'Creepster', cursive;
+            font-size: clamp(2rem, 8vw, 4rem);
+            color: var(--text-accent);
+            text-shadow: 0 0 20px var(--glow-color);
+            margin-bottom: 20px;
+            animation: titleGlow 2s ease-in-out infinite alternate;
+        }
+        
+        .menu-subtitle {
+            font-size: clamp(1.2rem, 4vw, 2rem);
+            color: var(--text-secondary);
+            margin-bottom: 30px;
+        }
+        
+        .menu-text {
+            font-size: clamp(1rem, 3vw, 1.3rem);
+            margin-bottom: 15px;
+            max-width: 600px;
+            line-height: 1.6;
+        }
+        
+        /* Difficulty Selection */
+        #difficulty-selection {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+            max-width: 800px;
+            width: 100%;
+        }
+        
+        .difficulty-option {
+            background: var(--secondary-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 15px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+        
+        .difficulty-option:hover {
+            border-color: var(--text-accent);
+            box-shadow: 0 0 20px rgba(255, 107, 53, 0.3);
+            transform: scale(1.05);
+        }
+        
+        .difficulty-option.selected {
+            background: linear-gradient(145deg, rgba(255, 107, 53, 0.3), rgba(255, 107, 53, 0.1));
+            border-color: var(--text-accent);
+            box-shadow: 0 0 25px rgba(255, 107, 53, 0.5);
+        }
+        
+        .difficulty-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: var(--text-accent);
+            margin-bottom: 10px;
+        }
+        
+        .difficulty-desc {
+            font-size: 0.9em;
+            color: var(--text-secondary);
+            margin-bottom: 5px;
+        }
+        
+        /* Action Buttons */
+        .action-btn {
+            background: linear-gradient(145deg, var(--accent-color), #e55a2b);
+            border: none;
+            border-radius: 15px;
+            color: white;
+            font-family: 'Cinzel', serif;
+            font-size: clamp(1rem, 4vw, 1.5rem);
+            font-weight: 600;
+            padding: 20px 40px;
+            margin: 20px 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 6px 20px rgba(255, 107, 53, 0.4);
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .action-btn:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 10px 30px rgba(255, 107, 53, 0.6);
+        }
+        
+        /* Upgrade Selection Screen */
+        .upgrade-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+            max-width: 900px;
+            width: 100%;
+        }
+        
+        .upgrade-card {
+            background: var(--secondary-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 15px;
+            padding: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .upgrade-card:hover {
+            border-color: var(--text-accent);
+            box-shadow: 0 0 25px rgba(255, 107, 53, 0.4);
+            transform: translateY(-5px) scale(1.02);
+        }
+        
+        .upgrade-card:active {
+            transform: translateY(-2px) scale(1.01);
+        }
+        
+        .upgrade-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .upgrade-icon {
+            font-size: 2.5em;
+            margin-right: 15px;
+            filter: drop-shadow(0 0 8px var(--glow-color));
+        }
+        
+        .upgrade-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: var(--text-accent);
+            margin-bottom: 5px;
+        }
+        
+        .upgrade-category {
+            font-size: 0.9em;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .upgrade-description {
+            color: var(--text-primary);
+            margin-bottom: 15px;
+            line-height: 1.5;
+        }
+        
+        .upgrade-stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid var(--border-color);
+        }
+        
+        .upgrade-cost {
+            font-weight: 600;
+            color: var(--text-accent);
+        }
+        
+        .upgrade-level {
+            font-size: 0.9em;
+            color: var(--text-secondary);
+        }
+        
+        .upgrade-card.automation {
+            border-left: 4px solid #00ff88;
+        }
+        
+        .upgrade-card.streak {
+            border-left: 4px solid #ffd700;
+        }
+        
+        .upgrade-card.time {
+            border-left: 4px solid #00bfff;
+        }
+        
+        .upgrade-card.energy {
+            border-left: 4px solid #ff6b35;
+        }
+        
+        .upgrade-card.mystic {
+            border-left: 4px solid #9d4edd;
+        }
+        
+        .action-btn.secondary {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
+            color: var(--text-secondary);
+            border: 2px solid var(--border-color);
+        }
+        
+        .action-btn.secondary:hover {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.1));
+            border-color: var(--text-accent);
+        }
+        
+        /* Animations */
+        @keyframes correctPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        @keyframes incorrectShake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-10px); }
+            20%, 40%, 60%, 80% { transform: translateX(10px); }
+        }
+        
+        @keyframes titleGlow {
+            0% { text-shadow: 0 0 20px var(--glow-color); }
+            100% { text-shadow: 0 0 30px var(--glow-color), 0 0 40px var(--glow-color); }
+        }
+        
+        @keyframes slideInLeft {
+            0% { 
+                transform: translateX(-100%);
+                opacity: 0;
+            }
+            100% { 
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            #difficulty-selection {
+                grid-template-columns: 1fr;
+                gap: 15px;
+            }
+            
+            .input-btn {
+                font-size: clamp(1.5rem, 6vw, 3rem);
+            }
+            
+            #gameUI {
+                min-width: 200px;
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <!-- Start Screen -->
+        <div id="startScreen" class="menu-screen">
+            <div class="menu-title">🔮 Bloodstone Clicker 🔮</div>
+            <div class="menu-subtitle">⚡ Mystic Calculations ⚡</div>
+            <div class="menu-text">Channel your mathematical prowess to ignite the ancient bloodstone!</div>
+            <div class="menu-text">Solve expressions to charge the mystical energies. All answers are 1-9!</div>
+            
+            <h3 style="color: var(--text-accent); margin: 20px 0;">Choose Your Path:</h3>
+            <div id="difficulty-selection">
+                <div class="difficulty-option selected" data-difficulty="apprentice">
+                    <div class="difficulty-title">🟢 Apprentice</div>
+                    <div class="difficulty-desc">Basic arithmetic mastery</div>
+                    <div class="difficulty-desc">2+3, 7-4, 5+1</div>
+                </div>
+                <div class="difficulty-option" data-difficulty="adept">
+                    <div class="difficulty-title">🟡 Adept</div>
+                    <div class="difficulty-desc">Multiplication & division</div>
+                    <div class="difficulty-desc">3×2, 12÷3, 4×2</div>
+                </div>
+                <div class="difficulty-option" data-difficulty="master">
+                    <div class="difficulty-title">🔴 Master</div>
+                    <div class="difficulty-desc">Complex operations</div>
+                    <div class="difficulty-desc">2+3×1, 15÷3, 8-2×2</div>
+                </div>
+                <div class="difficulty-option" data-difficulty="archmage">
+                    <div class="difficulty-title">🚀 Archmage</div>
+                    <div class="difficulty-desc">Advanced mystical arts</div>
+                    <div class="difficulty-desc">(4+5)÷3, 2×(6-3), √16÷2</div>
+                </div>
+            </div>
+            
+            <button class="action-btn" onclick="GameController.startGame()">🔥 Begin Ritual 🔥</button>
+        </div>
+        
+        <!-- Game Over Screen -->
+        <div id="gameOverScreen" class="menu-screen">
+            <div class="menu-title">🌟 Ritual Complete 🌟</div>
+            <div class="menu-text">Mystical Energy Gathered: <span id="finalScore">0</span></div>
+            <div class="menu-text">Bloodstone Ignitions: <span id="finalCount">0</span></div>
+            <div class="menu-text">High Energy: <span id="finalHighScore">0</span></div>
+            <button class="action-btn" onclick="GameController.startGame()">🔮 New Ritual 🔮</button>
+        </div>
+        
+        <!-- WebGL Stone Canvas -->
+        <canvas id="stoneCanvas"></canvas>
+        
+        <!-- Hamburger Menu Toggle -->
+        <div id="menuToggle" onclick="UIController.toggleStats()">
+            <div class="hamburger" id="hamburgerIcon">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+        
+        <!-- Game UI (Hidden by default) -->
+        <div id="gameUI">
+            <div class="ui-stat">
+                <span class="ui-label">🔮 Energy:</span>
+                <span class="ui-value" id="score">0</span>
+            </div>
+            <div class="ui-stat">
+                <span class="ui-label">⚡ Streak:</span>
+                <span class="ui-value" id="streak">0</span>
+            </div>
+            <div class="ui-stat">
+                <span class="ui-label">⏳ Time:</span>
+                <span class="ui-value"><span id="timeLeft">60</span>s</span>
+            </div>
+            <div class="ui-stat">
+                <span class="ui-label">🔥 Ignitions:</span>
+                <span class="ui-value" id="ignitionCount">0</span>
+            </div>
+        </div>
+        
+        <!-- Expression Display -->
+        <div id="expression-display">2 + 3 = ?</div>
+        
+        <!-- Number Input Grid -->
+        <div id="inputArea">
+            <button class="input-btn" onclick="InputHandler.handleAnswer(1)">1</button>
+            <button class="input-btn" onclick="InputHandler.handleAnswer(2)">2</button>
+            <button class="input-btn" onclick="InputHandler.handleAnswer(3)">3</button>
+            <button class="input-btn" onclick="InputHandler.handleAnswer(4)">4</button>
+            <button class="input-btn" onclick="InputHandler.handleAnswer(5)">5</button>
+            <button class="input-btn" onclick="InputHandler.handleAnswer(6)">6</button>
+            <button class="input-btn" onclick="InputHandler.handleAnswer(7)">7</button>
+            <button class="input-btn" onclick="InputHandler.handleAnswer(8)">8</button>
+            <button class="input-btn" onclick="InputHandler.handleAnswer(9)">9</button>
+        </div>
+    </div>
+
+    <!-- WebGL Stone Renderer -->
+    <script>
+        class BloodstoneRenderer {
+            constructor() {
+                this.canvas = document.getElementById('stoneCanvas');
+                this.gl = this.canvas.getContext('webgl2');
+                this.time = 0;
+                this.glowIntensity = 0.0;
+                this.glowDecayRate = 0.008; // Slower decay for idle clicker feel
+                
+                if (!this.gl) {
+                    console.error('WebGL2 not supported');
+                    return;
+                }
+                
+                this.resize();
+                this.initShaders();
+                this.setupQuad();
+                this.bindEvents();
+                this.animate();
+            }
+            
+            resize() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight * 0.6;
+                this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+            }
+            
+            createShader(type, source) {
+                const shader = this.gl.createShader(type);
+                this.gl.shaderSource(shader, source);
+                this.gl.compileShader(shader);
+                
+                if (!this.gl.getShaderParameter(shader, this.gl.COMPILE_STATUS)) {
+                    console.error('Shader compilation error:', this.gl.getShaderInfoLog(shader));
+                    this.gl.deleteShader(shader);
+                    return null;
+                }
+                
+                return shader;
+            }
+            
+            createProgram(vertexSource, fragmentSource) {
+                const vertexShader = this.createShader(this.gl.VERTEX_SHADER, vertexSource);
+                const fragmentShader = this.createShader(this.gl.FRAGMENT_SHADER, fragmentSource);
+                
+                if (!vertexShader || !fragmentShader) return null;
+                
+                const program = this.gl.createProgram();
+                this.gl.attachShader(program, vertexShader);
+                this.gl.attachShader(program, fragmentShader);
+                this.gl.linkProgram(program);
+                
+                if (!this.gl.getProgramParameter(program, this.gl.LINK_STATUS)) {
+                    console.error('Program linking error:', this.gl.getProgramInfoLog(program));
+                    return null;
+                }
+                
+                return program;
+            }
+            
+            initShaders() {
+                const vertexShader = `#version 300 es
+                    in vec2 a_position;
+                    out vec2 v_uv;
+                    void main() {
+                        v_uv = (a_position + 1.0) / 2.0;
+                        gl_Position = vec4(a_position, 0.0, 1.0);
+                    }
+                `;
+                
+                const fragmentShader = `#version 300 es
+                    precision highp float;
+                    in vec2 v_uv;
+                    out vec4 fragColor;
+                    uniform float u_time;
+                    uniform vec2 u_resolution;
+                    uniform float u_glowIntensity;
+
+                    float hash(vec2 p) {
+                        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+                    }
+
+                    float noise(vec2 p) {
+                        vec2 i = floor(p);
+                        vec2 f = fract(p);
+                        
+                        float a = hash(i);
+                        float b = hash(i + vec2(1.0, 0.0));
+                        float c = hash(i + vec2(0.0, 1.0));
+                        float d = hash(i + vec2(1.0, 1.0));
+                        
+                        vec2 u = f * f * (3.0 - 2.0 * f);
+                        
+                        return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
+                    }
+
+                    void main() {
+                        vec2 uv = (v_uv - 0.5) * 2.0;
+                        uv.x *= u_resolution.x / u_resolution.y;
+                        
+                        vec2 stone_uv = uv;
+
+                        // Bloodstone shape (slightly irregular)
+                        float stone_radius_x = 0.25;
+                        float stone_radius_y = 0.32;
+                        float dist_stone = pow(stone_uv.x / stone_radius_x, 2.0) + pow(stone_uv.y / stone_radius_y, 2.0);
+
+                        if (dist_stone < 1.0) {
+                            // Bloodstone rendering with dark base and red veins
+                            float stone_pattern = noise(stone_uv * 12.0 + u_time * 0.1);
+                            float vein_pattern = noise(stone_uv * 20.0) * noise(stone_uv * 8.0);
+                            
+                            // Dark stone base with red veins
+                            vec3 stone_color = vec3(0.15, 0.1, 0.12); // Dark bloodstone base
+                            stone_color = mix(stone_color, vec3(0.4, 0.1, 0.1), vein_pattern * 0.6); // Blood veins
+                            stone_color += vec3(stone_pattern * 0.05); // Subtle texture
+                            
+                            // Apply mystical glow
+                            if (u_glowIntensity > 0.0) {
+                                float glow_falloff = 1.0 - dist_stone;
+                                vec3 glow_color = vec3(1.0, 0.2, 0.1) * pow(glow_falloff, 1.5) * u_glowIntensity * 2.5;
+                                
+                                // Add pulsing energy veins
+                                float pulse = sin(u_time * 4.0) * 0.5 + 0.5;
+                                vec3 energy_veins = vec3(0.8, 0.3, 0.1) * vein_pattern * pulse * u_glowIntensity;
+                                
+                                stone_color += glow_color + energy_veins;
+                                
+                                // Magical shimmer
+                                float shimmer = sin(u_time * 8.0 + stone_uv.x * 15.0 + stone_uv.y * 10.0) * 0.1 * u_glowIntensity;
+                                stone_color += vec3(shimmer * 0.5, shimmer * 0.2, shimmer * 0.1);
+                            }
+                            
+                            fragColor = vec4(stone_color, 1.0);
+
+                        } else {
+                            // Mystical smoke and atmosphere
+                            float noise_val = 0.0;
+                            noise_val += noise(uv * 1.5 + u_time * 0.08) * 0.6;
+                            noise_val += noise(uv * 3.0 + u_time * 0.15) * 0.3;
+                            noise_val += noise(uv * 6.0 + u_time * 0.25) * 0.15;
+                            
+                            // Purple/dark mystical atmosphere
+                            vec3 smoke_color = vec3(0.1, 0.05, 0.15) + vec3(noise_val * 0.3, noise_val * 0.1, noise_val * 0.4);
+
+                            // Magical energy reflection when glowing
+                            if (u_glowIntensity > 0.0) {
+                                float dist_from_stone = distance(uv, vec2(0.0));
+                                float reflection_intensity = (1.0 - smoothstep(0.4, 1.2, dist_from_stone)) * u_glowIntensity;
+                                vec3 reflection_color = vec3(0.9, 0.3, 0.2) * pow(reflection_intensity, 1.5) * 1.8;
+                                smoke_color += reflection_color;
+                                
+                                // Floating magical particles
+                                float particles = noise(uv * 15.0 + u_time * 0.5) * noise(uv * 8.0 - u_time * 0.3);
+                                if (particles > 0.7) {
+                                    smoke_color += vec3(0.6, 0.2, 0.1) * (particles - 0.7) * 3.0 * u_glowIntensity;
+                                }
+                                
+                                // Energy wisps
+                                float wisps = sin(u_time * 3.0 + noise_val * 8.0) * 0.2 + 0.2;
+                                smoke_color += vec3(wisps * 0.4, wisps * 0.15, wisps * 0.1) * u_glowIntensity;
+                            }
+
+                            fragColor = vec4(smoke_color, 1.0);
+                        }
+                    }
+                `;
+                
+                this.program = this.createProgram(vertexShader, fragmentShader);
+                
+                if (this.program) {
+                    this.uniforms = {
+                        time: this.gl.getUniformLocation(this.program, 'u_time'),
+                        resolution: this.gl.getUniformLocation(this.program, 'u_resolution'),
+                        glowIntensity: this.gl.getUniformLocation(this.program, 'u_glowIntensity')
+                    };
+                }
+            }
+            
+            setupQuad() {
+                const vertices = new Float32Array([
+                    -1, -1,  1, -1, -1,  1,
+                    -1,  1,  1, -1,  1,  1
+                ]);
+                
+                this.vertexBuffer = this.gl.createBuffer();
+                this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.vertexBuffer);
+                this.gl.bufferData(this.gl.ARRAY_BUFFER, vertices, this.gl.STATIC_DRAW);
+                
+                this.vao = this.gl.createVertexArray();
+                this.gl.bindVertexArray(this.vao);
+                
+                const positionLocation = this.gl.getAttribLocation(this.program, 'a_position');
+                this.gl.enableVertexAttribArray(positionLocation);
+                this.gl.vertexAttribPointer(positionLocation, 2, this.gl.FLOAT, false, 0, 0);
+            }
+            
+            bindEvents() {
+                window.addEventListener('resize', () => this.resize());
+            }
+            
+            igniteStone() {
+                this.glowIntensity = Math.min(1.0, this.glowIntensity + 0.3); // Additive for clicker feel
+            }
+            
+            render() {
+                // Gradual decay
+                if (this.glowIntensity > 0.0) {
+                    this.glowIntensity -= this.glowDecayRate;
+                    if (this.glowIntensity < 0.0) {
+                        this.glowIntensity = 0.0;
+                    }
+                }
+                
+                this.gl.clearColor(0, 0, 0, 1);
+                this.gl.clear(this.gl.COLOR_BUFFER_BIT);
+                
+                if (!this.program) return;
+                
+                this.gl.useProgram(this.program);
+                this.gl.bindVertexArray(this.vao);
+                
+                if (this.uniforms.time) {
+                    this.gl.uniform1f(this.uniforms.time, this.time);
+                }
+                if (this.uniforms.resolution) {
+                    this.gl.uniform2f(this.uniforms.resolution, this.canvas.width, this.canvas.height);
+                }
+                if (this.uniforms.glowIntensity) {
+                    this.gl.uniform1f(this.uniforms.glowIntensity, this.glowIntensity);
+                }
+                
+                this.gl.drawArrays(this.gl.TRIANGLES, 0, 6);
+            }
+            
+            animate() {
+                this.time += 0.016;
+                this.render();
+                requestAnimationFrame(() => this.animate());
+            }
+        }
+    </script>
+
+    <!-- Problem Generation System -->
+    <script>
+        class ProblemGenerator {
+            static difficulties = {
+                apprentice: {
+                    name: "Apprentice",
+                    generator: () => {
+                        const operations = ['+', '-'];
+                        const op = operations[Math.floor(Math.random() * operations.length)];
+                        let a, b, result;
+                        
+                        if (op === '+') {
+                            result = Math.floor(Math.random() * 9) + 1;
+                            a = Math.floor(Math.random() * (result - 1)) + 1;
+                            b = result - a;
+                        } else {
+                            result = Math.floor(Math.random() * 9) + 1;
+                            a = result + Math.floor(Math.random() * 9) + 1;
+                            b = a - result;
+                        }
+                        
+                        return { text: `${a} ${op} ${b}`, answer: result };
+                    }
+                },
+                
+                adept: {
+                    name: "Adept",
+                    generator: () => {
+                        const operations = ['×', '÷'];
+                        const op = operations[Math.floor(Math.random() * operations.length)];
+                        let a, b, result;
+                        
+                        if (op === '×') {
+                            result = Math.floor(Math.random() * 9) + 1;
+                            const factors = [];
+                            for (let i = 1; i <= result; i++) {
+                                if (result % i === 0 && i <= 9 && result/i <= 9) {
+                                    factors.push([i, result/i]);
+                                }
+                            }
+                            const [factorA, factorB] = factors[Math.floor(Math.random() * factors.length)];
+                            a = factorA;
+                            b = factorB;
+                        } else {
+                            result = Math.floor(Math.random() * 9) + 1;
+                            b = Math.floor(Math.random() * 9) + 1;
+                            a = result * b;
+                        }
+                        
+                        return { text: `${a} ${op} ${b}`, answer: result };
+                    }
+                },
+                
+                master: {
+                    name: "Master",
+                    generator: () => {
+                        const expressions = [
+                            () => {
+                                const result = Math.floor(Math.random() * 9) + 1;
+                                const a = Math.floor(Math.random() * 5) + 1;
+                                const b = Math.floor(Math.random() * 3) + 1;
+                                const c = result - a * b;
+                                if (c >= 1 && c <= 9) {
+                                    return { text: `${a} × ${b} + ${c}`, answer: result };
+                                }
+                                return { text: `2 + 3`, answer: 5 };
+                            },
+                            () => {
+                                const result = Math.floor(Math.random() * 9) + 1;
+                                const a = result + Math.floor(Math.random() * 10) + 1;
+                                const b = Math.floor(Math.random() * 3) + 2;
+                                const c = Math.floor((a - result) / b);
+                                if (c >= 1 && c <= 9 && a - b * c === result) {
+                                    return { text: `${a} - ${b} × ${c}`, answer: result };
+                                }
+                                return { text: `8 ÷ 2 + 2`, answer: 6 };
+                            }
+                        ];
+                        
+                        const generator = expressions[Math.floor(Math.random() * expressions.length)];
+                        return generator();
+                    }
+                },
+                
+                archmage: {
+                    name: "Archmage",
+                    generator: () => {
+                        const expressions = [
+                            () => {
+                                const result = Math.floor(Math.random() * 9) + 1;
+                                const a = Math.floor(Math.random() * 4) + 2;
+                                const b = Math.floor(Math.random() * 4) + 1;
+                                const sum = result * a - b;
+                                if (sum > 0 && sum <= 20) {
+                                    return { text: `(${sum} + ${b}) ÷ ${a}`, answer: result };
+                                }
+                                return { text: `(6 + 3) ÷ 3`, answer: 3 };
+                            },
+                            () => {
+                                const squares = [1, 4, 9, 16, 25, 36, 49, 64, 81];
+                                const perfectSquare = squares[Math.floor(Math.random() * squares.length)];
+                                const root = Math.sqrt(perfectSquare);
+                                const divisor = Math.floor(Math.random() * 3) + 1;
+                                const result = root / divisor;
+                                if (result >= 1 && result <= 9 && result === Math.floor(result)) {
+                                    return { text: `√${perfectSquare} ÷ ${divisor}`, answer: result };
+                                }
+                                return { text: `√9`, answer: 3 };
+                            }
+                        ];
+                        
+                        const generator = expressions[Math.floor(Math.random() * expressions.length)];
+                        return generator();
+                    }
+                }
+            };
+            
+            static generate(difficulty) {
+                return this.difficulties[difficulty].generator();
+            }
+        }
+    </script>
+
+    <!-- UI Controller -->
+    <script>
+        class UIController {
+            static statsVisible = false;
+            
+            static toggleStats() {
+                const gameUI = document.getElementById('gameUI');
+                const hamburger = document.getElementById('hamburgerIcon');
+                
+                this.statsVisible = !this.statsVisible;
+                
+                if (this.statsVisible) {
+                    gameUI.classList.add('visible');
+                    hamburger.classList.add('active');
+                } else {
+                    gameUI.classList.remove('visible');
+                    hamburger.classList.remove('active');
+                }
+            }
+            
+            static showGameElements() {
+                document.getElementById('expression-display').style.display = 'block';
+                document.getElementById('menuToggle').style.display = 'block';
+            }
+            
+            static hideGameElements() {
+                document.getElementById('expression-display').style.display = 'none';
+                document.getElementById('menuToggle').style.display = 'none';
+                document.getElementById('gameUI').classList.remove('visible');
+                document.getElementById('hamburgerIcon').classList.remove('active');
+                this.statsVisible = false;
+            }
+        }
+    </script>
+    <script>
+        class InputHandler {
+            static handleAnswer(answer) {
+                if (!GameController.isRunning()) return;
+                
+                const buttons = document.querySelectorAll('.input-btn');
+                const clickedButton = buttons[answer - 1];
+                
+                if (answer === GameController.getCurrentAnswer()) {
+                    // Correct answer - ignite the bloodstone!
+                    GameController.handleCorrectAnswer();
+                    
+                    // Visual feedback
+                    clickedButton.classList.add('correct');
+                    setTimeout(() => clickedButton.classList.remove('correct'), 600);
+                    
+                    // Ignite the stone
+                    if (window.bloodstoneRenderer) {
+                        window.bloodstoneRenderer.igniteStone();
+                    }
+                    
+                } else {
+                    // Wrong answer
+                    GameController.handleWrongAnswer();
+                    
+                    // Visual feedback
+                    clickedButton.classList.add('incorrect');
+                    setTimeout(() => clickedButton.classList.remove('incorrect'), 500);
+                }
+            }
+            
+            static bindKeyboard() {
+                document.addEventListener('keydown', (e) => {
+                    if (e.key >= '1' && e.key <= '9') {
+                        this.handleAnswer(parseInt(e.key));
+                    }
+                });
+            }
+        }
+    </script>
+
+    <!-- Game Controller -->
+    <script>
+        class GameController {
+            static gameState = {
+                running: false,
+                score: 0,
+                streak: 0,
+                timeLeft: 60,
+                ignitionCount: 0,
+                difficulty: 'apprentice',
+                currentProblem: null,
+                timer: null,
+                highScores: { apprentice: 0, adept: 0, master: 0, archmage: 0 }
+            };
+            
+            static isRunning() {
+                return this.gameState.running;
+            }
+            
+            static getCurrentAnswer() {
+                return this.gameState.currentProblem ? this.gameState.currentProblem.answer : null;
+            }
+            
+            static generateNewProblem() {
+                this.gameState.currentProblem = ProblemGenerator.generate(this.gameState.difficulty);
+                document.getElementById('expression-display').textContent = 
+                    this.gameState.currentProblem.text + ' = ?';
+            }
+            
+            static handleCorrectAnswer() {
+                this.gameState.score += (10 + this.gameState.streak * 3);
+                this.gameState.streak++;
+                this.gameState.ignitionCount++;
+                
+                // Check for upgrade eligibility
+                if (UpgradeSystem.shouldShowUpgrades()) {
+                    // Pause game and show upgrades after a brief delay
+                    setTimeout(() => {
+                        UpgradeSystem.showUpgradeScreen();
+                    }, 1000);
+                }
+                
+                this.generateNewProblem();
+                this.updateUI();
+            }
+            
+            static handleWrongAnswer() {
+                this.gameState.streak = 0;
+                this.updateUI();
+            }
+            
+            static updateUI() {
+                document.getElementById('score').textContent = this.gameState.score;
+                document.getElementById('streak').textContent = this.gameState.streak;
+                document.getElementById('timeLeft').textContent = this.gameState.timeLeft;
+                document.getElementById('ignitionCount').textContent = this.gameState.ignitionCount;
+            }
+            
+            static startGame() {
+                this.gameState.running = true;
+                this.gameState.score = 0;
+                this.gameState.streak = 0;
+                this.gameState.timeLeft = 60;
+                this.gameState.ignitionCount = 0;
+                
+                // Hide menus
+                document.getElementById('startScreen').style.display = 'none';
+                document.getElementById('gameOverScreen').style.display = 'none';
+                
+                // Show game elements via UIController
+                UIController.showGameElements();
+                
+                // Start timer
+                this.gameState.timer = setInterval(() => {
+                    this.gameState.timeLeft--;
+                    this.updateUI();
+                    
+                    if (this.gameState.timeLeft <= 0) {
+                        this.endGame();
+                    }
+                }, 1000);
+                
+                // Generate first problem
+                this.generateNewProblem();
+                this.updateUI();
+            }
+            
+            static endGame() {
+                this.gameState.running = false;
+                clearInterval(this.gameState.timer);
+                
+                // Update high score
+                if (this.gameState.score > this.gameState.highScores[this.gameState.difficulty]) {
+                    this.gameState.highScores[this.gameState.difficulty] = this.gameState.score;
+                }
+                
+                // Show game over screen
+                document.getElementById('finalScore').textContent = this.gameState.score;
+                document.getElementById('finalCount').textContent = this.gameState.ignitionCount;
+                document.getElementById('finalHighScore').textContent = this.gameState.highScores[this.gameState.difficulty];
+                document.getElementById('gameOverScreen').style.display = 'flex';
+                
+                // Hide game elements via UIController
+                UIController.hideGameElements();
+            }
+            
+            static setDifficulty(difficulty) {
+                this.gameState.difficulty = difficulty;
+            }
+        }
+    </script>
+
+    <!-- Theme Configuration -->
+    <script>
+        class ThemeConfig {
+            static themes = {
+                bloodstone: {
+                    name: "Bloodstone Mystic",
+                    colors: {
+                        primary: "#ff6b35",
+                        secondary: "#e55a2b",
+                        background: "linear-gradient(135deg, #1a0033, #2d004d, #4a0e4e)",
+                        text: "#e0c3fc",
+                        accent: "#ff6b35"
+                    },
+                    fonts: {
+                        primary: "'Cinzel', serif",
+                        accent: "'Creepster', cursive"
+                    },
+                    effects: {
+                        stoneColor: [0.15, 0.1, 0.12],
+                        glowColor: [1.0, 0.2, 0.1],
+                        smokeColor: [0.1, 0.05, 0.15]
+                    }
+                },
+                
+                hamster: {
+                    name: "Hamster Wheel",
+                    colors: {
+                        primary: "#8B4513",
+                        secondary: "#D2691E",
+                        background: "linear-gradient(135deg, #8B4513, #D2691E, #CD853F)",
+                        text: "#FFD700",
+                        accent: "#FFD700"
+                    },
+                    fonts: {
+                        primary: "'Fredoka One', cursive",
+                        accent: "'Fredoka One', cursive"
+                    },
+                    effects: {
+                        stoneColor: [0.55, 0.27, 0.07],
+                        glowColor: [1.0, 0.84, 0.0],
+                        smokeColor: [0.87, 0.81, 0.68]
+                    }
+                }
+            };
+            
+            static currentTheme = 'bloodstone';
+            
+            static applyTheme(themeName) {
+                if (!this.themes[themeName]) return;
+                
+                this.currentTheme = themeName;
+                const theme = this.themes[themeName];
+                
+                // Apply CSS custom properties
+                const root = document.documentElement;
+                Object.entries(theme.colors).forEach(([key, value]) => {
+                    root.style.setProperty(`--${key}-color`, value);
+                });
+                
+                // Update WebGL renderer colors if available
+                if (window.bloodstoneRenderer && theme.effects) {
+                    // This would update shader uniforms for theming
+                    // Implementation depends on expanded shader system
+                }
+            }
+        }
+    </script>
+
+    <!-- Upgrade System (Enhanced) -->
+    <script>
+        class UpgradeSystem {
+            static upgrades = {
+                // AUTOMATION PATH 🤖
+                autoSolver: {
+                    name: "Mystic Auto-Solver",
+                    description: "Automatically solves 1 problem every 10 seconds",
+                    icon: "🤖",
+                    baseCost: 30, // Much cheaper!
+                    level: 0,
+                    maxLevel: 10,
+                    category: "automation",
+                    effect: (level) => level > 0 ? 10 - level : 0, // Faster with levels
+                    active: null
+                },
+                
+                multiCast: {
+                    name: "Parallel Processing",
+                    description: "Auto-solvers work on multiple problems at once",
+                    icon: "⚡",
+                    baseCost: 120, // Reduced from 200
+                    level: 0,
+                    maxLevel: 5,
+                    category: "automation",
+                    effect: (level) => level + 1, // Multiple simultaneous
+                    requires: { autoSolver: 3 }
+                },
+                
+                // STREAK PATH ⚡
+                streakShield: {
+                    name: "Streak Guardian",
+                    description: "Protects streak from wrong answers",
+                    icon: "🛡️",
+                    baseCost: 60, // Reduced from 100
+                    level: 0,
+                    maxLevel: 3,
+                    category: "streak",
+                    effect: (level) => level // Number of protections
+                },
+                
+                streakMultiplier: {
+                    name: "Streak Amplifier",
+                    description: "Each streak level gives +50% more energy",
+                    icon: "📈",
+                    baseCost: 80, // Reduced from 150
+                    level: 0,
+                    maxLevel: 8,
+                    category: "streak",
+                    effect: (level) => 1 + (level * 0.5) // 1x, 1.5x, 2x, etc.
+                },
+                
+                comboExtension: {
+                    name: "Combo Preservation",
+                    description: "Streaks build 25% faster per level",
+                    icon: "🔗",
+                    baseCost: 70, // Reduced from 120
+                    level: 0,
+                    maxLevel: 4,
+                    category: "streak",
+                    effect: (level) => 1 + (level * 0.25)
+                },
+                
+                // TIME PATH ⏰
+                timeExtender: {
+                    name: "Temporal Crystal",
+                    description: "Adds +10 seconds to ritual time",
+                    icon: "⏰",
+                    baseCost: 45, // Reduced from 75
+                    level: 0,
+                    maxLevel: 6,
+                    category: "time",
+                    effect: (level) => level * 10
+                },
+                
+                rushMode: {
+                    name: "Adrenaline Rush",
+                    description: "Bonus energy for solving within 3 seconds",
+                    icon: "💨",
+                    baseCost: 100, // Reduced from 180
+                    level: 0,
+                    maxLevel: 5,
+                    category: "time",
+                    effect: (level) => level * 2 // Bonus energy
+                },
+                
+                temporalLoop: {
+                    name: "Second Chance",
+                    description: "Get extra time when ritual ends",
+                    icon: "🔄",
+                    baseCost: 180, // Reduced from 300
+                    level: 0,
+                    maxLevel: 3,
+                    category: "time",
+                    effect: (level) => level * 15, // Extra seconds
+                    requires: { timeExtender: 3 }
+                },
+                
+                // ENERGY PATH 💎
+                energyMultiplier: {
+                    name: "Energy Amplifier",
+                    description: "Multiplies all energy gains by 1.5x",
+                    icon: "💎",
+                    baseCost: 50, // Reduced from 80
+                    level: 0,
+                    maxLevel: 6,
+                    category: "energy",
+                    effect: (level) => Math.pow(1.5, level)
+                },
+                
+                energyOverflow: {
+                    name: "Mystic Battery",
+                    description: "Store energy between rituals",
+                    icon: "🔋",
+                    baseCost: 150, // Reduced from 250
+                    level: 0,
+                    maxLevel: 5,
+                    category: "energy",
+                    effect: (level) => level * 100, // Storage capacity
+                    requires: { energyMultiplier: 2 }
+                },
+                
+                compoundInterest: {
+                    name: "Passive Generation",
+                    description: "Generate 1 energy per second while playing",
+                    icon: "🏦",
+                    baseCost: 200, // Reduced from 400
+                    level: 0,
+                    maxLevel: 10,
+                    category: "energy",
+                    effect: (level) => level, // Energy per second
+                    requires: { energyOverflow: 2 }
+                },
+                
+                // MYSTIC PATH 🔮
+                problemPreview: {
+                    name: "Oracle's Sight",
+                    description: "See the next problem before finishing current",
+                    icon: "👁️",
+                    baseCost: 90, // Reduced from 160
+                    level: 0,
+                    maxLevel: 1,
+                    category: "mystic",
+                    effect: (level) => level > 0
+                },
+                
+                answerHints: {
+                    name: "Wisdom Filter",
+                    description: "Remove 2 wrong answers from display",
+                    icon: "🧠",
+                    baseCost: 130, // Reduced from 220
+                    level: 0,
+                    maxLevel: 3,
+                    category: "mystic",
+                    effect: (level) => level * 2, // Numbers to remove
+                    requires: { problemPreview: 1 }
+                },
+                
+                difficultyMastery: {
+                    name: "Scholar's Focus",
+                    description: "Harder problems give +100% energy",
+                    icon: "📚",
+                    baseCost: 160, // Reduced from 300
+                    level: 0,
+                    maxLevel: 4,
+                    category: "mystic",
+                    effect: (level) => level // Multiplier based on difficulty
+                }
+            };
+            
+            // Energy thresholds for upgrade availability (much more frequent)
+            static unlockThresholds = [0, 25, 50, 100, 200, 400, 800, 1500, 2500, 4000];
+            
+            static getAvailableUpgrades() {
+                const totalEnergy = GameController.gameState.score + (GameController.gameState.totalEnergyEarned || 0);
+                
+                return Object.entries(this.upgrades).filter(([id, upgrade]) => {
+                    // Much more generous unlock system
+                    const isUnlocked = totalEnergy >= 25; // First upgrade at just 25 energy!
+                    
+                    // Check requirements
+                    if (upgrade.requires) {
+                        const meetsRequirements = Object.entries(upgrade.requires).every(([reqId, reqLevel]) => 
+                            this.upgrades[reqId].level >= reqLevel
+                        );
+                        return isUnlocked && meetsRequirements && upgrade.level < upgrade.maxLevel;
+                    }
+                    
+                    return isUnlocked && upgrade.level < upgrade.maxLevel;
+                }).map(([id, upgrade]) => ({ id, ...upgrade }));
+            }
+            
+            static getRandomUpgradeChoices() {
+                const available = this.getAvailableUpgrades();
+                if (available.length <= 3) return available;
+                
+                // Weighted selection - prefer different categories
+                const categories = [...new Set(available.map(u => u.category))];
+                const choices = [];
+                
+                // Try to get one from each category first
+                categories.forEach(category => {
+                    const categoryUpgrades = available.filter(u => u.category === category);
+                    if (categoryUpgrades.length > 0 && choices.length < 3) {
+                        const randomIndex = Math.floor(Math.random() * categoryUpgrades.length);
+                        choices.push(categoryUpgrades[randomIndex]);
+                    }
+                });
+                
+                // Fill remaining slots randomly
+                while (choices.length < 3 && choices.length < available.length) {
+                    const remaining = available.filter(u => !choices.includes(u));
+                    if (remaining.length > 0) {
+                        const randomIndex = Math.floor(Math.random() * remaining.length);
+                        choices.push(remaining[randomIndex]);
+                    } else {
+                        break;
+                    }
+                }
+                
+                return choices;
+            }
+            
+            static getCost(upgradeId) {
+                const upgrade = this.upgrades[upgradeId];
+                return Math.floor(upgrade.baseCost * Math.pow(1.8, upgrade.level));
+            }
+            
+            static canAfford(upgradeId) {
+                return GameController.gameState.score >= this.getCost(upgradeId) && 
+                       this.upgrades[upgradeId].level < this.upgrades[upgradeId].maxLevel;
+            }
+            
+            static purchase(upgradeId) {
+                if (!this.canAfford(upgradeId)) return false;
+                
+                const cost = this.getCost(upgradeId);
+                GameController.gameState.score -= cost;
+                this.upgrades[upgradeId].level++;
+                
+                // Apply upgrade effects
+                this.applyUpgradeEffects(upgradeId);
+                
+                GameController.updateUI();
+                return true;
+            }
+            
+            static applyUpgradeEffects(upgradeId) {
+                const upgrade = this.upgrades[upgradeId];
+                
+                switch(upgradeId) {
+                    case 'autoSolver':
+                        this.setupAutoSolver();
+                        break;
+                    case 'compoundInterest':
+                        this.setupPassiveGeneration();
+                        break;
+                    // Add other effect applications as needed
+                }
+            }
+            
+            static setupAutoSolver() {
+                const autoLevel = this.upgrades.autoSolver.level;
+                if (autoLevel > 0) {
+                    if (this.upgrades.autoSolver.active) {
+                        clearInterval(this.upgrades.autoSolver.active);
+                    }
+                    
+                    const interval = (11 - autoLevel) * 1000; // 10s down to 1s
+                    this.upgrades.autoSolver.active = setInterval(() => {
+                        if (GameController.isRunning()) {
+                            GameController.handleCorrectAnswer();
+                            if (window.bloodstoneRenderer) {
+                                window.bloodstoneRenderer.igniteStone();
+                            }
+                        }
+                    }, interval);
+                }
+            }
+            
+            static setupPassiveGeneration() {
+                const passiveLevel = this.upgrades.compoundInterest.level;
+                if (passiveLevel > 0) {
+                    setInterval(() => {
+                        if (GameController.isRunning()) {
+                            GameController.gameState.score += passiveLevel;
+                            GameController.updateUI();
+                        }
+                    }, 1000);
+                }
+            }
+            
+            // Check if player should see upgrade screen
+            static shouldShowUpgrades() {
+                const currentScore = GameController.gameState.score;
+                const lastUpgradeScore = GameController.gameState.lastUpgradeScore || 0;
+                
+                // Much more frequent upgrade opportunities
+                if (currentScore >= 30 && lastUpgradeScore === 0) return true; // First upgrade
+                if (currentScore >= lastUpgradeScore + 40) return true; // Every 40 energy after first
+                
+                return false;
+            }
+            
+            static getNextUpgradeThreshold(lastScore) {
+                if (lastScore < 30) return 30;
+                return lastScore + 40; // Simple 40 energy intervals
+            }
+            
+            static showUpgradeScreen() {
+                const choices = this.getRandomUpgradeChoices();
+                const upgradeChoices = document.getElementById('upgradeChoices');
+                
+                upgradeChoices.innerHTML = '';
+                
+                choices.forEach(upgrade => {
+                    const card = document.createElement('div');
+                    card.className = `upgrade-card ${upgrade.category}`;
+                    card.onclick = () => this.selectUpgrade(upgrade.id);
+                    
+                    const cost = this.getCost(upgrade.id);
+                    const levelText = upgrade.maxLevel > 1 ? `Level ${upgrade.level + 1}/${upgrade.maxLevel}` : 'Unlock';
+                    
+                    card.innerHTML = `
+                        <div class="upgrade-header">
+                            <div class="upgrade-icon">${upgrade.icon}</div>
+                            <div>
+                                <div class="upgrade-title">${upgrade.name}</div>
+                                <div class="upgrade-category">${upgrade.category}</div>
+                            </div>
+                        </div>
+                        <div class="upgrade-description">${upgrade.description}</div>
+                        <div class="upgrade-stats">
+                            <span class="upgrade-cost">💎 ${cost} Energy</span>
+                            <span class="upgrade-level">${levelText}</span>
+                        </div>
+                    `;
+                    
+                    upgradeChoices.appendChild(card);
+                });
+                
+                document.getElementById('upgradeScreen').style.display = 'flex';
+            }
+            
+            static selectUpgrade(upgradeId) {
+                if (this.purchase(upgradeId)) {
+                    this.markUpgradeShown();
+                    document.getElementById('upgradeScreen').style.display = 'none';
+                    
+                    // Show brief success feedback
+                    this.showUpgradeSuccess(upgradeId);
+                }
+            }
+            
+            static skipUpgrades() {
+                this.markUpgradeShown();
+                document.getElementById('upgradeScreen').style.display = 'none';
+            }
+            
+            static showUpgradeSuccess(upgradeId) {
+                const upgrade = this.upgrades[upgradeId];
+                // Could add a brief success animation here
+                console.log(`Upgraded ${upgrade.name} to level ${upgrade.level}!`);
+            }
+        }
+    </script>
+
+    <!-- Initialization -->
+    <script>
+        // Initialize difficulty selection
+        function setupDifficultySelection() {
+            const options = document.querySelectorAll('.difficulty-option');
+            options.forEach(option => {
+                option.addEventListener('click', () => {
+                    options.forEach(opt => opt.classList.remove('selected'));
+                    option.classList.add('selected');
+                    GameController.setDifficulty(option.dataset.difficulty);
+                });
+            });
+        }
+        
+        // Initialize game systems
+        window.addEventListener('load', () => {
+            // Initialize WebGL renderer
+            window.bloodstoneRenderer = new BloodstoneRenderer();
+            
+            // Setup input handling
+            InputHandler.bindKeyboard();
+            
+            // Setup difficulty selection
+            setupDifficultySelection();
+            
+            // Apply default theme
+            ThemeConfig.applyTheme('bloodstone');
+            
+            console.log('🔮 Bloodstone Clicker initialized!');
+        });
+    </script>
+</body>
+</html>
